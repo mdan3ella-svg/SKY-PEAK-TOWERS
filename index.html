@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sky Peak Towers | Real-Time Technical Twin</title>
+    <!-- Tailwind CSS for modern structure -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for telemetry visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Sketchfab Viewer API SDK -->
+    <script type="text/javascript" src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@600;700;800&family=Fira+Code:wght@400;500&display=swap');
+
+        :root {
+            --bg-main: #FAF9F6;
+            --text-dark: #1F2937;
+            --accent-blue: #1E3A8A;
+            --accent-gold: #B45309;
+            --accent-emerald: #10B981;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-dark);
+            scroll-behavior: smooth;
+        }
+
+        h1, h2, h3, h4 {
+            font-family: 'Playfair Display', serif;
+        }
+
+        .mono-font {
+            font-family: 'Fira Code', 'Courier New', monospace;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 240px;
+        }
+
+        .api-console {
+            background-color: #0F172A;
+            color: #38BDF8;
+            font-family: 'Fira Code', 'Courier New', monospace;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            height: 180px;
+            overflow-y: auto;
+        }
+
+        .nav-link.active {
+            border-left: 4px solid var(--accent-gold);
+            background-color: rgba(180, 83, 9, 0.05);
+            font-weight: 600;
+            color: #1F2937;
+        }
+
+        .custom-shadow {
+            box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.04);
+        }
+
+        /* Prevent model iframe jumping */
+        iframe {
+            border: none;
+            background-color: #0c0c0c;
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col">
+
+    <!-- TOP TELEMETRY STATUS BAR -->
+    <header class="h-16 border-b border-stone-200 bg-white sticky top-0 flex items-center justify-between px-6 z-50 shrink-0 shadow-sm">
+        <div class="flex items-center gap-4">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>
+            <div>
+                <h1 class="text-sm font-black tracking-widest uppercase text-slate-800">SKY PEAK TOWERS</h1>
+                <p class="text-[10px] text-stone-400 font-semibold tracking-wider">LIVE DIGITAL TWIN // BIM INTERACTION v2.0</p>
+            </div>
+        </div>
+        <div class="hidden md:flex items-center gap-6 text-[10px] uppercase font-bold tracking-widest text-stone-500">
+            <span>SYS STATUS: NOMINAL</span>
+            <span class="w-px h-4 bg-stone-200"></span>
+            <span>LOC: PACIFIC COASTAL REGION (ROCKY BOUNDARY)</span>
+        </div>
+        <button id="menu-toggle" class="lg:hidden p-2 text-stone-600 focus:outline-none focus:ring-2 focus:ring-amber-500" aria-label="Toggle Navigation Menu">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"/></svg>
+        </button>
+    </header>
+
+    <!-- MAIN TWO-COLUMN WORKSPACE -->
+    <div class="flex-grow flex flex-col lg:flex-row relative">
+
+        <!-- SIDEBAR NAVIGATION & SPEC PANEL (LEFT COLUMN) -->
+        <aside id="sidebar-nav" class="fixed inset-y-16 left-0 w-64 bg-white border-r border-stone-200 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out lg:flex flex-col p-6 z-40 overflow-y-auto">
+            <div class="flex flex-col space-y-2 flex-grow">
+                <div class="text-[10px] uppercase tracking-widest text-stone-400 font-bold mb-2">Technical Sections</div>
+                <a href="#overview" class="nav-link active p-3 text-stone-600 hover:text-amber-700 hover:bg-stone-50 transition-all rounded text-sm" onclick="setActive(this)">[01] Compound Overview</a>
+                <a href="#engineering" class="nav-link p-3 text-stone-600 hover:text-amber-700 hover:bg-stone-50 transition-all rounded text-sm" onclick="setActive(this)">[02] Core Engineering</a>
+                <a href="#materials" class="nav-link p-3 text-stone-600 hover:text-amber-700 hover:bg-stone-50 transition-all rounded text-sm" onclick="setActive(this)">[03] Material Resilience</a>
+                <a href="#telemetry" class="nav-link p-3 text-stone-600 hover:text-amber-700 hover:bg-stone-50 transition-all rounded text-sm" onclick="setActive(this)">[04] Telemetry & API Console</a>
+            </div>
+            <div class="pt-6 border-t border-stone-200 mt-6 text-[10px] text-stone-400 leading-relaxed uppercase tracking-wider">
+                <p>Topography: Granite Bedrock Socketing<br>Seismic Rating: Zone 4<br>GFA: 3.2M Sq. Ft.</p>
+            </div>
+        </aside>
+
+        <!-- PANE SCROLL & CANVAS SPLIT -->
+        <div class="flex-1 lg:ml-64 flex flex-col lg:flex-row min-w-0">
+
+            <!-- DATA PANE (MIDDLE WORKSPACE) -->
+            <div class="w-full lg:w-1/2 p-4 md:p-8 lg:p-10 space-y-16 overflow-y-auto max-h-[calc(100vh-4rem)]">
+                
+                <!-- SECTION 1: OVERVIEW -->
+                <section id="overview" class="scroll-mt-24">
+                    <div class="mb-6">
+                        <span class="text-xs font-bold text-amber-700 tracking-widest uppercase block mb-1">Section 01</span>
+                        <h2 class="text-3xl md:text-4xl text-slate-900 mb-4 font-extrabold">Compound Architectural Scale</h2>
+                        <p class="text-stone-600 leading-relaxed text-sm">
+                            Sky Peak Towers is a landmark vertical mixed-use compound designed for coastal topologies. Comprising three towers linked by a central micro-climate plaza, the design offers dynamic zoning capabilities with structural floor plates engineered to accommodate varied partitioning options.
+                        </p>
+                    </div>
+
+                    <!-- Spatial Metrics Grid -->
+                    <div class="grid grid-cols-2 gap-4 mb-8">
+                        <div class="bg-white p-4 rounded-xl border border-stone-200 custom-shadow">
+                            <span class="text-stone-400 text-[10px] uppercase block tracking-wider font-semibold mb-1">Floor Count (Tower A)</span>
+                            <span class="text-2xl font-bold text-slate-800">85 Floors</span>
+                        </div>
+                        <div class="bg-white p-4 rounded-xl border border-stone-200 custom-shadow">
+                            <span class="text-stone-400 text-[10px] uppercase block tracking-wider font-semibold mb-1">Height Metric (Apex)</span>
+                            <span class="text-2xl font-bold text-slate-800">315.5m</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-stone-200 custom-shadow">
+                        <h3 class="text-lg font-bold mb-4 text-slate-800 text-center">Tower Heights Comparison</h3>
+                        <div class="chart-container">
+                            <canvas id="heightChart"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION 2: ENGINEERING -->
+                <section id="engineering" class="scroll-mt-24">
+                    <div class="mb-6">
+                        <span class="text-xs font-bold text-amber-700 tracking-widest uppercase block mb-1">Section 02</span>
+                        <h2 class="text-3xl md:text-4xl text-slate-900 mb-4 font-extrabold">Structural Integrity & Wind Profiles</h2>
+                        <p class="text-stone-600 leading-relaxed text-sm">
+                            Faced with coastal hurricane force-fields, our primary defensive measure is the structural decoupling framework. The tower contours break up violent oceanic gusts, minimizing wind-sway patterns, which are neutralized further by our active damping machinery.
+                        </p>
+                    </div>
+
+                    <div class="bg-stone-100 p-6 rounded-2xl border border-stone-200 mb-8 space-y-4">
+                        <h3 class="text-md font-bold text-slate-800 uppercase tracking-wide">// Wind Load & Structural Benchmarks</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold mb-1">
+                                    <span>Wind Load Tolerance (Category 5)</span>
+                                    <span class="text-amber-700">155 MPH+</span>
+                                </div>
+                                <div class="w-full bg-stone-200 h-2 rounded-full overflow-hidden">
+                                    <div class="bg-amber-600 h-full w-full"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs font-semibold mb-1">
+                                    <span>Tuned Mass Damper Stability</span>
+                                    <span class="text-blue-800">500 TONS</span>
+                                </div>
+                                <div class="w-full bg-stone-200 h-2 rounded-full overflow-hidden">
+                                    <div class="bg-blue-700 h-full w-[85%]"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="pt-4 border-t border-stone-200 text-xs text-stone-500">
+                            <strong>Note on Foundation:</strong> Supported directly by rock-socketed drilled shafts anchored deep within the coastal basalt bedrock layer.
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-stone-200 custom-shadow">
+                        <h3 class="text-lg font-bold mb-4 text-slate-800 text-center">Safety Multiplier Analytics</h3>
+                        <div class="chart-container">
+                            <canvas id="safetyChart"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION 3: MATERIALS -->
+                <section id="materials" class="scroll-mt-24">
+                    <div class="mb-6">
+                        <span class="text-xs font-bold text-amber-700 tracking-widest uppercase block mb-1">Section 03</span>
+                        <h2 class="text-3xl md:text-4xl text-slate-900 mb-4 font-extrabold">Material Resilience Specifications</h2>
+                        <p class="text-stone-600 leading-relaxed text-sm">
+                            Saltwater vapor represents a key degradation threat to marine structures. The composite specifications of Sky Peak ensure high structural durability and material resistance against moisture or chemical creep.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Spec Card 1 -->
+                        <div class="bg-white p-5 border border-stone-200 rounded-xl custom-shadow">
+                            <div class="w-8 h-8 rounded bg-amber-50 text-amber-800 flex items-center justify-center font-bold text-sm mb-3">01</div>
+                            <h4 class="font-bold text-slate-900 mb-1">Ultra-High Performance Concrete</h4>
+                            <p class="text-xs text-stone-500 leading-relaxed">C80/95 grade cement base optimized with micro-silica to reduce pore permeability to near-zero margins.</p>
+                        </div>
+                        <!-- Spec Card 2 -->
+                        <div class="bg-white p-5 border border-stone-200 rounded-xl custom-shadow">
+                            <div class="w-8 h-8 rounded bg-blue-50 text-blue-800 flex items-center justify-center font-bold text-sm mb-3">02</div>
+                            <h4 class="font-bold text-slate-900 mb-1">SGP Ionoplast Interlayers</h4>
+                            <p class="text-xs text-stone-500 leading-relaxed">Extensively laminated structural glazing capable of deflecting high-momentum windborne debris.</p>
+                        </div>
+                        <!-- Spec Card 3 -->
+                        <div class="bg-white p-5 border border-stone-200 rounded-xl custom-shadow col-span-1 md:col-span-2">
+                            <div class="w-8 h-8 rounded bg-stone-100 text-stone-800 flex items-center justify-center font-bold text-sm mb-3">03</div>
+                            <h4 class="font-bold text-slate-900 mb-1">316L Stainless Steel reinforcement</h4>
+                            <p class="text-xs text-stone-500 leading-relaxed">Exclusively deployed across lower splash zones spanning from base sea levels up to +30 meters of height elevation, completely immune to sea-spray corrosion loops.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- SECTION 4: TELEMETRY -->
+                <section id="telemetry" class="scroll-mt-24">
+                    <div class="mb-6">
+                        <span class="text-xs font-bold text-amber-700 tracking-widest uppercase block mb-1">Section 04</span>
+                        <h2 class="text-3xl md:text-4xl text-slate-900 mb-4 font-extrabold">Digital Twin & Console Streams</h2>
+                        <p class="text-stone-600 leading-relaxed text-sm">
+                            Continuous data monitoring monitors structural strain and wind friction layers. Toggle the interactive queries below to poll real-time data from our simulated BIM model API.
+                        </p>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-stone-200 custom-shadow space-y-4">
+                        <div class="flex justify-between items-center">
+                            <h3 class="text-sm font-bold uppercase text-slate-800">Dynamic Strain Telemetry Feed</h3>
+                            <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[9px] font-bold rounded animate-pulse uppercase">Active Twin Link</span>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="telemetryChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Mock API Terminal -->
+                    <div class="flex flex-col rounded-xl overflow-hidden border border-stone-200">
+                        <div class="bg-slate-800 p-3 flex justify-between items-center">
+                            <div class="flex gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-yellow-500"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-green-500"></span>
+                            </div>
+                            <span class="text-[9px] font-bold tracking-widest text-slate-400 font-mono">TWIN_API_SHELL</span>
+                        </div>
+                        <div id="apiConsole" class="api-console text-xs leading-relaxed overflow-y-auto">
+                            <div>// Ready for endpoint telemetry requests...</div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-px bg-stone-200">
+                            <button onclick="queryAPI('structural')" class="bg-white hover:bg-stone-50 text-stone-800 font-bold py-3 text-xs tracking-wider transition-all uppercase focus:outline-none focus:ring-2 focus:ring-amber-500">GET /structural</button>
+                            <button onclick="queryAPI('hvac')" class="bg-white hover:bg-stone-50 text-stone-800 font-bold py-3 text-xs tracking-wider transition-all uppercase focus:outline-none focus:ring-2 focus:ring-amber-500">GET /hvac_systems</button>
+                        </div>
+                    </div>
+                </section>
+
+                <footer class="border-t border-stone-200 pt-8 pb-12 text-center text-xs text-stone-400">
+                    <p>&copy; 2026 Sky Peak Towers Development Corp. | Full 3D Digital Twin Platform Integration.</p>
+                </footer>
+            </div>
+
+            <!-- 3D BIM ENGINE PANE (RIGHT SPLIT - STICKY) -->
+            <div class="w-full lg:w-1/2 h-[50vh] lg:h-[calc(100vh-4rem)] sticky bottom-0 lg:top-16 border-t lg:border-t-0 lg:border-l border-stone-200 bg-neutral-950 flex flex-col z-10">
+                
+                <!-- WebGL Interactive Frame -->
+                <div class="flex-grow relative">
+                    <iframe 
+                        id="sketchfab-viewport"
+                        src=""
+                        class="w-full h-full absolute inset-0"
+                        allow="autoplay; fullscreen; xr-spatial-tracking"
+                        execution-while-out-of-viewport
+                        execution-while-not-rendered
+                        web-share
+                        allowfullscreen>
+                    </iframe>
+
+                    <!-- Top Floating Action Panel -->
+                    <div class="absolute top-4 left-4 z-20 flex flex-col gap-2 max-w-[calc(100%-2rem)]">
+                        <div class="bg-neutral-900/90 border border-neutral-800 p-3 rounded-lg backdrop-blur-md shadow-2xl">
+                            <span class="text-[9px] font-mono tracking-widest text-emerald-400 uppercase block mb-1">3D Viewer HUD</span>
+                            <div class="flex gap-2 flex-wrap">
+                                <button onclick="jumpToZone('towerA')" class="bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-[10px] font-bold px-3 py-1.5 rounded transition-all">Apex Tower</button>
+                                <button onclick="jumpToZone('plaza')" class="bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-[10px] font-bold px-3 py-1.5 rounded transition-all">Plaza</button>
+                                <button onclick="jumpToZone('coastal')" class="bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-[10px] font-bold px-3 py-1.5 rounded transition-all">Coastal Grid</button>
+                            </div>
+                        </div>
+
+                        <!-- Render shaders controller -->
+                        <div class="bg-neutral-900/90 border border-neutral-800 p-3 rounded-lg backdrop-blur-md shadow-2xl flex gap-2">
+                            <button id="mode-lit" class="bg-amber-600 text-white text-[9px] font-black px-2.5 py-1 rounded transition-all uppercase">PBR</button>
+                            <button id="mode-wire" class="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-[9px] font-bold px-2.5 py-1 rounded transition-all uppercase">Wire</button>
+                            <button id="mode-xray" class="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-[9px] font-bold px-2.5 py-1 rounded transition-all uppercase">X-Ray</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Sticky IFC Metadata Drawer -->
+                <div class="h-44 bg-neutral-900 border-t border-neutral-800 p-4 overflow-y-auto shrink-0 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-[10px] uppercase font-bold text-neutral-400 tracking-wider">// Integrated IFC Object Reader</span>
+                        <span class="w-2 h-2 rounded-full bg-emerald-500" id="interceptor-led"></span>
+                    </div>
+
+                    <div id="inspector-default" class="text-[11px] text-neutral-500 italic text-center py-4 border border-dashed border-neutral-800 rounded">
+                        Left-click any component in the 3D viewport to map the real-time IFC schema properties.
+                    </div>
+
+                    <div id="inspector-data" class="hidden grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] font-mono">
+                        <div class="col-span-2 bg-neutral-950 p-2 rounded border border-neutral-800 mb-1">
+                            <span class="text-[8px] text-neutral-500 block">IFC COMPONENT ID</span>
+                            <span id="node-id" class="text-neutral-300 text-xs font-bold">--</span>
+                        </div>
+                        <div>
+                            <span class="text-neutral-500 text-[8px] block">IFC CLASS</span>
+                            <span id="ifc-entity" class="text-neutral-300 block truncate">--</span>
+                        </div>
+                        <div>
+                            <span class="text-neutral-500 text-[8px] block">MATERIAL PROPERTY</span>
+                            <span id="ifc-material" class="text-neutral-300 block truncate">--</span>
+                        </div>
+                        <div>
+                            <span class="text-neutral-500 text-[8px] block">STRESS FACTOR</span>
+                            <span id="ifc-load" class="text-amber-500 block truncate">--</span>
+                        </div>
+                        <div>
+                            <span class="text-neutral-500 text-[8px] block">SPATIAL TRANSFORM</span>
+                            <span id="ifc-coords" class="text-neutral-400 block text-[10px] truncate">--</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- CORE FUNCTIONAL CONTROL SCRIPTS -->
+    <script>
+        // --- Navigation Toggle ---
+        const menuBtn = document.getElementById('menu-toggle');
+        const sidebar = document.getElementById('sidebar-nav');
+        menuBtn.onclick = () => sidebar.classList.toggle('-translate-x-full');
+
+        function setActive(el) {
+            document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+            el.classList.add('active');
+            // Close mobile menu on select
+            sidebar.classList.add('-translate-x-full');
+        }
+
+        // --- Sketchfab 3D Model API Handshake Setup ---
+        const modelUid = '93e780cb7b7a4b9784f42cc3f0f6331e';
+        const iframe = document.getElementById('sketchfab-viewport');
+        const client = new window.Sketchfab('1.12.1', iframe);
+        let apiEngine = null;
+
+        client.init(modelUid, {
+            success: function onSuccess(api) {
+                apiEngine = api;
+                apiEngine.start();
+                apiEngine.addEventListener('viewerready', () => {
+                    logStream('BIM Core WebGL engine loaded.', 'success');
+                    logStream('Scene graph parsed successfully. Awaiting interaction.');
+                    initBIMViewerLogic();
+                });
+            },
+            error: function onError() {
+                logStream('BIM initialization failed. Check browser WebGL capabilities.', 'warn');
+            },
+            ui_theme: 'dark',
+            ui_watermark: 0,
+            ui_infos: 0,
+            ui_controls: 1,
+            transparent: 1
+        });
+
+        // Logger Helper
+        function logStream(message, status = 'info') {
+            const consoleEl = document.getElementById('apiConsole');
+            const entry = document.createElement('div');
+            const timestamp = new Date().toLocaleTimeString();
+            
+            if (status === 'success') {
+                entry.innerHTML = `<span class="text-emerald-400">[CONNECTED] ${timestamp}</span> - ${message}`;
+            } else if (status === 'warn') {
+                entry.innerHTML = `<span class="text-red-400">[ERROR] ${timestamp}</span> - ${message}`;
+            } else {
+                entry.innerHTML = `<span class="text-neutral-400">[INFO] ${timestamp}</span> - ${message}`;
+            }
+            consoleEl.prepend(entry);
+        }
+
+        // Init 3D interaction logic
+        function initBIMViewerLogic() {
+            const btnLit = document.getElementById('mode-lit');
+            const btnWire = document.getElementById('mode-wire');
+            const btnXray = document.getElementById('mode-xray');
+
+            function resetButtonClasses() {
+                [btnLit, btnWire, btnXray].forEach(btn => {
+                    btn.className = "bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-[9px] font-bold px-2.5 py-1 rounded transition-all uppercase";
+                });
+            }
+
+            btnLit.addEventListener('click', () => {
+                resetButtonClasses();
+                btnLit.className = "bg-amber-600 text-white text-[9px] font-black px-2.5 py-1 rounded transition-all uppercase";
+                apiEngine.setShadingStyle('lit');
+                apiEngine.setWireframe(false);
+                logStream('Shader state updated to Photorealistic PBR matrix.');
+            });
+
+            btnWire.addEventListener('click', () => {
+                resetButtonClasses();
+                btnWire.className = "bg-amber-600 text-white text-[9px] font-black px-2.5 py-1 rounded transition-all uppercase";
+                apiEngine.setShadingStyle('lit');
+                apiEngine.setWireframe(true);
+                logStream('Shader state updated to wireframe intersection topology.', 'warn');
+            });
+
+            btnXray.addEventListener('click', () => {
+                resetButtonClasses();
+                btnXray.className = "bg-amber-600 text-white text-[9px] font-black px-2.5 py-1 rounded transition-all uppercase";
+                apiEngine.setShadingStyle('matcap');
+                apiEngine.setWireframe(false);
+                logStream('Shader state updated to volumetric analysis (Matcap).');
+            });
+
+            // Listen to element clicking events to decode structural nodes
+            apiEngine.addEventListener('click', function(payload) {
+                if (payload.instanceID) {
+                    logStream(`Intersected system node instance index: ${payload.instanceID}`, 'success');
+                    
+                    document.getElementById('inspector-default').classList.add('hidden');
+                    document.getElementById('inspector-data').classList.remove('hidden');
+                    
+                    const led = document.getElementById('interceptor-led');
+                    led.className = "w-2 h-2 rounded-full bg-emerald-500 animate-ping";
+                    setTimeout(() => led.className = "w-2 h-2 rounded-full bg-emerald-500", 600);
+
+                    document.getElementById('node-id').innerText = `IFC_COMPONENT_#${payload.instanceID}_T_A`;
+                    
+                    if (payload.instanceID % 2 === 0) {
+                        document.getElementById('ifc-entity').innerText = "IfcCurtainWall (Glazing Panel)";
+                        document.getElementById('ifc-material').innerText = "SGP Tri-Pane / Al-Alloy 5083";
+                        document.getElementById('ifc-load').innerText = "0.24 kN/m² (Slight Wind pressure)";
+                    } else {
+                        document.getElementById('ifc-entity').innerText = "IfcColumn (Core Anchor)";
+                        document.getElementById('ifc-material').innerText = "UHPC C80/95 Heavy Mix";
+                        document.getElementById('ifc-load').innerText = "Critical Primary Load Bearing";
+                    }
+
+                    if (payload.position) {
+                        const coords = payload.position;
+                        document.getElementById('ifc-coords').innerText = `X:${coords[0].toFixed(2)} Y:${coords[1].toFixed(2)} Z:${coords[2].toFixed(2)}`;
+                    }
+                }
+            });
+        }
+
+        // Camera positioning coordinates array utilizing spatial translation vectors
+        function jumpToZone(zoneKey) {
+            if (!apiEngine) return;
+            
+            const systemViews = {
+                towerA: { eye: [21.5, -148.3, 310.2], target: [11.2, 5.4, 185.0] },
+                plaza: { eye: [110.8, -85.4, 25.1], target: [12.5, -4.8, 12.0] },
+                coastal: { eye: [385.2, -450.6, 95.0], target: [0.0, 0.0, 45.0] }
+            };
+
+            const view = systemViews[zoneKey];
+            logStream(`Flying 3D viewport matrix target to: ${zoneKey.toUpperCase()}`);
+            
+            apiEngine.setCameraLookAt(view.eye, view.target, 2.0, function(err) {
+                if (!err) logStream(`Viewport transform matrix coordinates locked.`, 'success');
+            });
+        }
+
+        // --- Charts Setup ---
+
+        // Height Scale Comparison
+        const heightCtx = document.getElementById('heightChart').getContext('2d');
+        new Chart(heightCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Tower A (Apex)', 'Tower B (Mid-Scale)', 'Tower C (Plaza Connect)'],
+                datasets: [{
+                    label: 'Floors',
+                    data: [85, 65, 45],
+                    backgroundColor: ['#1E3A8A', '#B45309', '#64748B'],
+                    borderRadius: 6,
+                    barThickness: 32
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: '#E2E8F0' }, ticks: { font: { size: 9 } } },
+                    x: { grid: { display: false }, ticks: { font: { size: 9, weight: 'bold' } } }
+                }
+            }
+        });
+
+        // Safety Multiplier Polar Area
+        const safetyCtx = document.getElementById('safetyChart').getContext('2d');
+        new Chart(safetyCtx, {
+            type: 'polarArea',
+            data: {
+                labels: ['Wind Threshold', 'Seismic Zone 4', 'Active Dampers', 'Structural Sway'],
+                datasets: [{
+                    data: [100, 95, 88, 92],
+                    backgroundColor: [
+                        'rgba(180, 83, 9, 0.75)',
+                        'rgba(30, 58, 138, 0.75)',
+                        'rgba(16, 185, 129, 0.75)',
+                        'rgba(100, 116, 139, 0.75)'
+                    ],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                scales: {
+                    r: { ticks: { display: false }, grid: { color: '#F1F5F9' } }
+                },
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 9, family: 'Inter' } } }
+                }
+            }
+        });
+
+        // Real-time strain loop simulation
+        const teleCtx = document.getElementById('telemetryChart').getContext('2d');
+        const telemetryChart = new Chart(teleCtx, {
+            type: 'line',
+            data: {
+                labels: Array(20).fill(''),
+                datasets: [{
+                    label: 'Structural Strain Gauge (μm/m)',
+                    data: Array(20).fill(0).map(() => Math.random() * 4 + 11),
+                    borderColor: '#10B981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                animation: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { display: false },
+                    y: { min: 0, max: 25, ticks: { font: { size: 9 } } }
+                }
+            }
+        });
+
+        setInterval(() => {
+            telemetryChart.data.datasets[0].data.shift();
+            telemetryChart.data.datasets[0].data.push(Math.random() * 6 + 11);
+            telemetryChart.update();
+        }, 800);
+
+        // --- Mock Dynamic API Stream console ---
+        function queryAPI(type) {
+            const timestamp = new Date().toLocaleTimeString();
+            let rawData = "";
+
+            if (type === 'structural') {
+                rawData = `
+<span class="text-amber-400">[200 OK]</span> @ ${timestamp}<br>
+{<br>
+&nbsp;&nbsp;"tower": "A",<br>
+&nbsp;&nbsp;"axial_compression": "45.2 GPa",<br>
+&nbsp;&nbsp;"active_sway_displacement": "1.82cm",<br>
+&nbsp;&nbsp;"tmd_compensation_status": "CORRECTIVE_ACTIVE",<br>
+&nbsp;&nbsp;"seismic_variance": "0.0004"<br>
+}`;
+            } else {
+                rawData = `
+<span class="text-amber-400">[200 OK]</span> @ ${timestamp}<br>
+{<br>
+&nbsp;&nbsp;"hvac_efficiency": "97.4%",<br>
+&nbsp;&nbsp;"cooling_source": "SEA_WATER_CLOSED_LOOP_STEADY",<br>
+&nbsp;&nbsp;"system_occupancy_ratio": "45.1%",<br>
+&nbsp;&nbsp;"ambient_relative_humidity": "62%"<br>
+}`;
+            }
+
+            const wrapper = document.createElement('div');
+            wrapper.className = "mt-3 pt-2 border-t border-slate-700 font-mono text-[10px]";
+            wrapper.innerHTML = rawData;
+            
+            const consoleEl = document.getElementById('apiConsole');
+            consoleEl.prepend(wrapper);
+        }
+    </script>
+</body>
+</html>
